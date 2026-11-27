@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THD Expo · Docker en directo</title>
+<style>
+  :root{
+    --bg:#0B1220; --panel:#111B2E; --line:#22314D; --txt:#E6EDF7; --mute:#8DA2C0;
+    --blue:#2496ED; --teal:#22C3A6; --amber:#F5B83D; --red:#F06B6B;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,#16305A 0%,var(--bg) 60%);
+       color:var(--txt);font-family:"Segoe UI",Inter,system-ui,-apple-system,Roboto,Arial,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:22px 40px;border-bottom:1px solid var(--line)}
+  .logo{width:42px;height:42px;border-radius:10px;background:var(--blue);display:grid;place-items:center}
+  .logo svg{width:28px;height:28px}
+  header h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.3px}
+  header span{color:var(--mute);font-size:14px}
+  main{max-width:1100px;margin:0 auto;padding:36px 40px}
+  .hero{font-size:44px;font-weight:700;line-height:1.1;margin:0 0 10px}
+  .hero b{color:var(--blue)}
+  .sub{color:var(--mute);font-size:18px;margin:0 0 30px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .card h2{margin:0 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:1.5px;color:var(--mute);font-weight:600}
+  .id{font-family:Consolas,"JetBrains Mono","DejaVu Sans Mono",monospace;font-size:34px;font-weight:700;margin:8px 0 6px;word-break:break-all}
+  .meta{color:var(--mute);font-size:14px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle;background:var(--mute)}
+  .ok{background:var(--teal);box-shadow:0 0 10px var(--teal)}
+  .ko{background:var(--red)}
+  .replicas{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .chip{font-family:Consolas,monospace;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);opacity:.55;transition:all .25s}
+  .chip.now{opacity:1;transform:scale(1.06)}
+  .count{font-size:15px;margin-top:12px}
+  .count b{color:var(--amber);font-size:22px}
+  footer{max-width:1100px;margin:0 auto;padding:0 40px 30px;color:var(--mute);font-size:13px}
+  @media (max-width:800px){.grid{grid-template-columns:1fr}.hero{font-size:32px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="#fff"><rect x="2" y="11" width="4" height="4" rx=".6"/><rect x="7" y="11" width="4" height="4" rx=".6"/><rect x="12" y="11" width="4" height="4" rx=".6"/><rect x="7" y="6" width="4" height="4" rx=".6"/><rect x="12" y="6" width="4" height="4" rx=".6"/><path d="M1 16.5h20c-.6 3-3.8 5.5-9.5 5.5S2.2 19.6 1 16.5z"/></svg>
+  </div>
+  <div>
+    <h1>THD Expo · Docker en directo</h1>
+    <span>Contenedores y Cloud Computing — ASIX RA2</span>
+  </div>
+</header>
+
+<main>
+  <p class="hero">Esta web se ejecuta dentro de un <b>contenedor</b>.</p>
+  <p class="sub">Misma imagen, cualquier equipo: portátil, servidor de la empresa o nube.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Contenedor web que te atiende</h2>
+      <div class="id" id="webId">…</div>
+      <div class="meta" id="webMeta">Consultando /info…</div>
+    </section>
+
+    <section class="card">
+      <h2>Microservicio backend</h2>
+      <div class="id" id="apiId"><span class="dot" id="apiDot"></span>…</div>
+      <div class="meta" id="apiMeta">Consultando /api/…</div>
+      <div class="count">Réplicas detectadas: <b id="nRep">0</b></div>
+      <div class="replicas" id="reps"></div>
+    </section>
+  </div>
+</main>
+
+<footer>Imagen <code>thd-expo-web:1.0</code> · Construida con un Dockerfile de 5 instrucciones · Demo educativa</footer>
+
+<script>
+  const palette = ["#2496ED","#22C3A6","#F5B83D","#C084FC","#F06B6B","#5EEAD4","#FB923C","#A3E635"];
+  const seen = new Map();
+
+  async function getJSON(url){
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    try{
+      const r = await fetch(url + "?t=" + Date.now(), {cache:"no-store", signal:ctrl.signal});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  async function web(){
+    try{
+      const d = await getJSON("/info");
+      document.getElementById("webId").textContent = d.contenedor;
+      document.getElementById("webMeta").textContent = "nginx " + d.nginx + " · " + d.hora;
+    }catch(e){
+      document.getElementById("webMeta").textContent = "Sin respuesta de /info";
+    }
+  }
+
+  async function api(){
+    const id = document.getElementById("apiId"), meta = document.getElementById("apiMeta");
+    try{
+      const d = await getJSON("/api/");
+      if(!seen.has(d.contenedor)) seen.set(d.contenedor, palette[seen.size % palette.length]);
+      const color = seen.get(d.contenedor);
+      id.innerHTML = '<span class="dot ok"></span>' + d.contenedor;
+      id.style.color = color;
+      meta.textContent = "Respuesta recibida por la red interna de Docker · " + d.hora;
+      document.getElementById("nRep").textContent = seen.size;
+      const box = document.getElementById("reps"); box.innerHTML = "";
+      for(const [k,c] of seen){
+        const s = document.createElement("span");
+        s.className = "chip" + (k === d.contenedor ? " now" : "");
+        s.style.borderColor = c; s.style.color = c; s.textContent = k;
+        box.appendChild(s);
+      }
+    }catch(e){
+      id.innerHTML = '<span class="dot ko"></span>sin backend';
+      id.style.color = "var(--mute)";
+      meta.textContent = "Contenedor en solitario: el backend se añade con Docker Compose (Acto 2).";
+    }
+  }
+
+  web(); api();
+  setInterval(web, 5000);
+  setInterval(api, 1500);
+</script>
+</body>
+</html>
