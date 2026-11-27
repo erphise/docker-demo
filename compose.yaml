@@ -1,0 +1,28 @@
+# ------------------------------------------------------------------
+# THD Expo - Demo Docker (ASIX RA2) - Acto 2
+# Toda la aplicación (2 servicios + red privada) descrita en un único archivo.
+# Arranque:  docker compose up -d
+# Escalar:   docker compose up -d --scale backend=3
+# Parar:     docker compose down
+# ------------------------------------------------------------------
+name: thd-expo
+
+services:
+  web:
+    build: ./web                 # construye la imagen con web/Dockerfile
+    image: thd-expo-web:1.0      # misma imagen que en el Acto 1
+    ports:
+      - "8090:80"                # único punto de entrada: http://localhost:8090
+    depends_on:
+      - backend
+    mem_limit: 128m              # límite de recursos por contenedor
+    restart: unless-stopped
+
+  backend:
+    image: nginx:stable-alpine   # reutilizamos la imagen oficial de nginx
+    volumes:
+      - ./backend/default.conf:/etc/nginx/conf.d/default.conf:ro
+    mem_limit: 64m
+    restart: unless-stopped
+    # Sin "ports": el backend NO es accesible desde fuera.
+    # Solo la web puede hablar con él a través de la red interna de Compose.
